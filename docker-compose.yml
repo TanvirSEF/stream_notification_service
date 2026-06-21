@@ -1,0 +1,66 @@
+services:
+  # Django Backend
+  django:
+    build: .
+    container_name: notification_service
+    restart: always
+    ports:
+      - "8010:8000"
+    volumes:
+      - sqlite_data:/app/db_folder
+      - ./static:/app/static
+    env_file:
+      - .env
+    environment:
+      - ENV=Production
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      # - DATABASE_NAME={DATABASE_NAME}
+      # - DATABASE_USER={DATABASE_USER}
+      # - DATABASE_PASSWORD={DATABASE_PASSWORD}
+      # - DATABASE_HOST=db
+      # - DATABASE_PORT=5432
+    depends_on:
+      - kafka
+      - db
+    networks:
+      - app-net
+
+  db:
+    image: postgres:15-alpine
+    container_name: notification_service_postgres_db
+    restart: always
+    environment:
+      - POSTGRES_DB=${DATABASE_NAME}
+      - POSTGRES_USER=${DATABASE_USER}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD}
+      - POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF-8
+    ports:
+      - "5446:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-net
+
+  # Kafka (KRaft mode)
+  kafka:
+    image: apache/kafka:latest
+    container_name: notification_service_kafka
+    environment:
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    driver: bridge
+
+volumes:
+  sqlite_data:
+  postgres_data:
